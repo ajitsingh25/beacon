@@ -22,5 +22,16 @@ name = "empty output becomes ok message"
 input = "\n\n\n"
 expected = "validate.js: ok"
 
-# Strip git status noise (nothing to see when clean) and commit noise is handled
-# by the built-in git/gh wrappers, so we keep this file minimal on purpose.
+# Compact reading of large helpline/ngo JSON datasets to show schema/first entries only.
+[filters.compact-json-read]
+description = "Truncate raw reads of large database JSON files to preserve tokens while showing schema"
+match_command = "^cat\\s+.*data/(helplines|ngos)\\.json"
+strip_ansi = true
+head_lines = 25
+tail_lines = 4
+
+[[tests.compact-json-read]]
+name = "truncate middle of json array"
+input = "{\n  \"data\": [\n    1,\n    2,\n    3,\n    4,\n    5,\n    6,\n    7,\n    8,\n    9,\n    10,\n    11,\n    12,\n    13,\n    14,\n    15,\n    16,\n    17,\n    18,\n    19,\n    20,\n    21,\n    22,\n    23,\n    24,\n    25,\n    26,\n    27,\n    28,\n    29,\n    30\n  ]\n}"
+expected = "{\n  \"data\": [\n    1,\n    2,\n    3,\n    4,\n    5,\n    6,\n    7,\n    8,\n    9,\n    10,\n    11,\n    12,\n    13,\n    14,\n    15,\n    16,\n    17,\n    18,\n    19,\n    20,\n    21,\n    22,\n    23,\n... (5 lines omitted)\n    29,\n    30\n  ]\n}"
+

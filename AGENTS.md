@@ -19,13 +19,15 @@ Verified crisis-helpline directory (`index.html`) plus NGO directory (`ngos.html
 5. Unverifiable entries are dropped, not guessed. A country left uncovered beats a wrong number reaching someone in crisis.
 6. Gate before any push: `node scripts/validate.js --warn-as-error` — CI treats warnings as failures.
 
-## Design (styles.css)
+## Design (DESIGN.md & styles.css)
 
+- Follow `DESIGN.md` for visual hierarchy, touch-target minimums (`44px`), and mobile single-row chip rules.
 - Token-driven only. `:root` holds the light theme and all tokens; the single `[data-theme="dark"]` block overrides colors. Components must use `--color-*`, `--font-*`, `--space-*`, `--radius-*` — never hardcoded hex/px.
 - Light (white) is the default. Dark is opt-in only via the header toggle (persists `localStorage "beacon-theme"`); never auto-dark from `prefers-color-scheme`.
 - Contrast bar: every text/background pair must pass WCAG AA (≥ 4.5:1) in **both** themes. Text on `--color-brand` uses `--color-on-brand` (flips white↔dark per theme), never literal `#ffffff`.
 - Phone number is the card hero: `.phone-link.local` at 1.25rem/700. Cards 16px radius. Search is a pill (`--radius-full`) at max-width 34rem; card grid up to 3 columns.
-- No layout via inline JS styles — add a class and put the rule in `styles.css`.
+- No layout via inline JS styles — add a class in `styles.css` (note: avoid inline `style="..."` in template strings inside `app.js`).
+- `Quick Exit` should use `window.location.replace(...)` so Beacon is removed from the browser Back history.
 
 ## Verify before push
 

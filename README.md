@@ -1,17 +1,18 @@
-# Beacon — Verified Crisis Helplines Worldwide
+# Beacon — Verified Crisis Helplines & NGOs Worldwide
 
-A single-page, zero-dependency directory of suicide and crisis helplines by country. Every number links to its official source so you can trust what you see.
+A zero-dependency, offline-first static directory of verified suicide/crisis helplines (`index.html`) and global humanitarian NGOs (`ngos.html`). Every entry links directly to its official primary source so callers and helpers can trust what they see.
 
 **Live site:** https://ajitsingh25.github.io/beacon/  
 *(Configure your custom domain in GitHub Pages settings if desired.)*
 
 ---
 
-## Why this exists
+## Features
 
-When someone is in crisis, they need a number that works **now** — not a stale list, not a broken link, not a guess. Beacon ships only entries that have been verified against an official source (government health ministry, the helpline’s own site, or a long-standing NGO). Each card shows the source name and a direct link to the page where the number appears.
-
-Data is version-controlled, validated on every push, and re-checked daily via GitHub Actions. Stale entries automatically open an issue so maintainers (and the community) can update them.
+- **Verified Helplines (`index.html`):** Country-grouped crisis, suicide-prevention, domestic-violence, youth, LGBTQ+, substance-use, and veterans lines with one-tap `tel:` dialing, copy buttons, SMS/chat links, and local emergency numbers.
+- **Humanitarian NGOs (`ngos.html`):** Verified global food, shelter, medical, and education organizations (`data/ngos.json`) searchable alongside helplines.
+- **Offline-First PWA (`sw.js`):** Caches static assets and helpline/NGO JSON locally for offline access.
+- **Safety & Accessibility:** `Quick Exit` button, timezone-based country pinning, light/dark themes (`DESIGN.md`), and WCAG AA contrast.
 
 ---
 
@@ -98,6 +99,10 @@ node scripts/validate.js
 npx serve .   # or python3 -m http.server 8000
 # open http://localhost:3000 (or 8000)
 ```
+
+### Support Beacon
+
+Beacon is free and ad-free. If you find it useful, you can support the project on [Ko-fi](https://ko-fi.com/Q4Y02CDHA8) — there's a "Support on Ko-fi" link in the header of both pages.
 
 ### Validation rules (enforced in CI)
 

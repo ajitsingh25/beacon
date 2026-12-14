@@ -28,6 +28,7 @@ const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
 const DATA_PATH = path.join(ROOT, "data", "helplines.json");
+const NGO_DATA_PATH = path.join(ROOT, "data", "ngos.json");
 
 function parseArgs(argv) {
   const flags = { warnAsError: false, maxAge: 90 };
@@ -48,6 +49,8 @@ const ISO_CODES = new Set(
     .trim()
     .split(/\s+/)
 );
+
+const NGO_CATEGORIES = new Set(["food", "shelter", "medical", "education"]);
 
 const KEY_FIELDS = [
   "country",
@@ -222,6 +225,100 @@ function validate(data) {
   }
 }
 
+function validateNGOs(data) {
+  if (!data || typeof data !== "object") {
+    error("ngos.json: root must be an object");
+    return;
+  }
+  if (!Array.isArray(data.ngos)) {
+    error('ngos.json: missing "ngos" array at the root');
+    return;
+  }
+
+  const seen = new Set();
+  const NGO_KEY_FIELDS = [
+    "name",
+    "category",
+    "contact",
+    "countries",
+    "reach",
+    "focus",
+    "verified",
+    "lastChecked",
+  ];
+
+  for (const [i, entry] of data.ngos.entries()) {
+    const label = "ngos[" + i + "]";
+
+    if (!entry || typeof entry !== "object") {
+      error(label + ": entry must be an object");
+      continue;
+    }
+
+    for (const field of NGO_KEY_FIELDS) {
+      if (entry[field] === undefined || entry[field] === null || entry[field] === "") {
+        error(label + ': missing "' + field + '"');
+      }
+    }
+
+    if (typeof entry.name !== "string" || !entry.name.trim()) {
+      error(label + ": name must be a non-empty string");
+    }
+
+    if (typeof entry.category !== "string" || !NGO_CATEGORIES.has(entry.category)) {
+      error(label + ': category must be one of food, shelter, medical, education');
+    }
+
+    if (typeof entry.contact !== "string" || !entry.contact) {
+      error(label + ": contact must be a string");
+    } else {
+      let url;
+      try {
+        url = new URL(entry.contact);
+      } catch {
+        error(label + ": contact is not a valid URL: " + JSON.stringify(entry.contact));
+      }
+      if (url && url.protocol !== "https:") {
+        error(label + ": contact must be https: " + JSON.stringify(entry.contact));
+      }
+    }
+
+    if (!Array.isArray(entry.countries) || entry.countries.some((c) => typeof c !== "string" || !c.trim())) {
+      error(label + ": countries must be an array of non-empty strings");
+    }
+
+    if (typeof entry.reach !== "string" || !entry.reach.trim()) {
+      error(label + ": reach must be a non-empty string");
+    }
+
+    if (typeof entry.focus !== "string" || !entry.focus.trim()) {
+      error(label + ": focus must be a non-empty string");
+    }
+
+    if (typeof entry.verified !== "boolean") {
+      error(label + ": verified must be a boolean");
+    }
+
+    if (entry.lastChecked) {
+      const d = assertDate(entry.lastChecked, label);
+      if (d) {
+        const ageDays = Math.floor((Date.now() - d.getTime()) / 86400000);
+        if (ageDays < -1) {
+          warn(label + ": lastChecked " + entry.lastChecked + " is more than a day in the future");
+        } else if (ageDays > flags.maxAge) {
+          warn(label + ": lastChecked " + entry.lastChecked + " is " + ageDays + " days old (max " + flags.maxAge + ")");
+        }
+      }
+    }
+
+    const key = (entry.name || "") + "|" + (entry.category || "");
+    if (seen.has(key)) {
+      warn(label + ": duplicate entry detected for " + entry.name);
+    }
+    seen.add(key);
+  }
+}
+
 const flags = parseArgs(process.argv.slice(2));
 
 if (!fs.existsSync(DATA_PATH)) {
@@ -231,6 +328,15 @@ if (!fs.existsSync(DATA_PATH)) {
 
 const data = JSON.parse(fs.readFileSync(DATA_PATH, "utf8"));
 validate(data);
+
+if (fs.existsSync(NGO_DATA_PATH)) {
+  try {
+    const ngoData = JSON.parse(fs.readFileSync(NGO_DATA_PATH, "utf8"));
+    validateNGOs(ngoData);
+  } catch (err) {
+    error("ngos.json: " + err.message);
+  }
+}
 
 const today = formatDate(new Date());
 let staleCount = 0;

@@ -113,14 +113,22 @@ function toInternational(iso, localPhone) {
 
 function telLink(p) {
   let s = p.replace(/[^\d+]/g, "");
-  if (!s.startsWith("+")) {
-    s = s.replace(/^00(?=\d)/, "+");
-    if (!s.startsWith("+")) s = "+" + s;
+  // Only prefix with + when the number is already international (+ or 00).
+  // Local shortcodes (988, 112, 116 123, etc.) must stay as-is so tel: links
+  // actually dial on-device.
+  if (s.startsWith("00")) {
+    s = "+" + s.slice(2);
+  } else if (!s.startsWith("+")) {
+    return "tel:" + s;
   }
   return "tel:" + s;
 }
 
 function copyToClipboard(text, btn) {
+  // Guard against rapid clicks: a second click within the 1.5s reset window
+  // would otherwise capture the "Copied!" SVG as originalHtml and never restore.
+  if (btn.dataset.copying === "1") return;
+  btn.dataset.copying = "1";
   const originalHtml = btn.innerHTML;
   navigator.clipboard.writeText(text).then(() => {
     btn.innerHTML = svg("copied");
@@ -130,19 +138,28 @@ function copyToClipboard(text, btn) {
       btn.innerHTML = originalHtml;
       btn.classList.remove("copied");
       btn.setAttribute("aria-label", "Copy number");
+      delete btn.dataset.copying;
     }, 1500);
   }).catch(() => {
     const ta = document.createElement("textarea");
     ta.value = text;
+    // Hide offscreen so the fallback textarea never flashes on screen.
+    ta.style.position = "fixed";
+    ta.style.left = "-9999px";
+    ta.style.top = "-9999px";
+    ta.setAttribute("aria-hidden", "true");
     document.body.appendChild(ta);
     ta.select();
     document.execCommand("copy");
     document.body.removeChild(ta);
     btn.innerHTML = svg("copied");
     btn.classList.add("copied");
+    btn.setAttribute("aria-label", "Copied!");
     setTimeout(() => {
       btn.innerHTML = originalHtml;
       btn.classList.remove("copied");
+      btn.setAttribute("aria-label", "Copy number");
+      delete btn.dataset.copying;
     }, 1500);
   });
 }
@@ -387,10 +404,12 @@ function render(list) {
     byCountry.get(entry.country).push(entry);
   }
 
-  // Sort countries alphabetically, but pin first if applicable
+  // Sort countries alphabetically, but pin first if applicable.
+  // byCountry is keyed by country name; match on the entry's iso so the
+  // pinned ISO (e.g. "US") resolves correctly instead of always being undefined.
   const countries = Array.from(byCountry.keys()).sort((a, b) => {
-    if (a === byCountry.get(pinnedIso)?.[0]?.country) return -1;
-    if (b === byCountry.get(pinnedIso)?.[0]?.country) return 1;
+    if (byCountry.get(a)?.[0]?.iso === pinnedIso) return -1;
+    if (byCountry.get(b)?.[0]?.iso === pinnedIso) return 1;
     return a.localeCompare(b);
   });
 
@@ -673,7 +692,7 @@ function initQuickExit() {
   const btn = document.getElementById("quick-exit");
   if (!btn) return;
   btn.addEventListener("click", () => {
-    window.location.href = "https://www.bbc.com/weather";
+    window.location.replace("https://www.bbc.com/weather");
   });
 }
 
@@ -722,6 +741,7 @@ function handlePrintWallet() {
   if (!entries.length) return;
 
   const printWindow = window.open("", "_blank");
+  if (!printWindow) return;
   printWindow.document.write(generateWalletHTML(entries[0].country, entries));
   printWindow.document.close();
   printWindow.focus();
@@ -863,7 +883,10 @@ async function initApp() {
     initPinnedCountry();
     handleHashRouting();
     window.addEventListener("hashchange", handleHashRouting);
-    render(all);
+    // Render the (possibly hash-filtered) list so a direct #US link keeps its
+    // filtered view instead of being reset to all countries on boot.
+    render(filtered);
+    renderLanguageChips();
     initSearch();
     initQuickExit();
     initPinnedDismiss();
@@ -877,9 +900,9 @@ async function initApp() {
     const container = document.getElementById("country-list");
     if (!container) return;
     container.innerHTML = `
-      <div class="empty-state" style="grid-column:1/-1;text-align:center;padding:var(--space-16) var(--space-6);">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:64px;height:64px;margin-bottom:var(--space-4);opacity:0.5;margin-left:auto;margin-right:auto;" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
-        <h3 class="display-3 text-ink" style="margin:0 0 var(--space-2);">Could not load helplines</h3>
+      <div class="empty-state">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+        <h3 class="display-3 text-ink">Could not load helplines</h3>
         <p class="body text-muted">Please try again shortly.</p>
       </div>
     `;
