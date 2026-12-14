@@ -164,16 +164,24 @@ function copyToClipboard(text, btn) {
   });
 }
 
-function createPhoneRow(entry, phone, label, isIntl = false, isEmergency = false) {
-  const row = el("div", "phone-row" + (isEmergency ? " emergency" : ""));
-  const linkClass = isEmergency ? "phone-link emergency" : isIntl ? "phone-link intl" : "phone-link local";
+function createPhoneRow(entry, phone, label, isIntl = false, isEmergency = false, isPrimary = false) {
+  const rowClass = "phone-row" + (isEmergency ? " emergency" : "") + (isPrimary ? " primary" : "") + (isPrimary ? "" : " secondary");
+  const row = el("div", rowClass);
+  const linkClass = isEmergency ? "phone-link emergency" : isIntl ? "phone-link intl" : "phone-link local" + (isPrimary ? " primary" : "");
   const link = el("a", linkClass, phone);
   link.href = telLink(phone);
   link.setAttribute("aria-label", label + ": " + phone);
-  row.appendChild(link);
 
-  const labelEl = el("span", "phone-label" + (isEmergency ? " emergency" : ""), isEmergency ? "Emergency" : (isIntl ? "Intl" : "Local"));
-  row.appendChild(labelEl);
+  if (isPrimary) {
+    // Primary call row: full-width brand pill + copy button beside it.
+    link.style.flex = "1";
+    row.appendChild(link);
+  } else {
+    // Secondary action row: 3-col grid — label | number | copy button.
+    const labelEl = el("span", "phone-label" + (isEmergency ? " emergency" : ""), isEmergency ? "Emergency" : (isIntl ? "Intl" : "Local"));
+    row.appendChild(labelEl);
+    row.appendChild(link);
+  }
 
   const copyBtn = el("button", "phone-copy", "");
   copyBtn.type = "button";
@@ -293,7 +301,7 @@ function card(entry) {
   // Phones
   const phonesWrap = el("div", "helpline-phones");
 
-  phonesWrap.appendChild(createPhoneRow(entry, entry.phone, "Local number", false, false));
+  phonesWrap.appendChild(createPhoneRow(entry, entry.phone, "Local number", false, false, true));
 
   const intl = toInternational(entry.iso, entry.phone);
   if (intl) {
@@ -317,11 +325,16 @@ function card(entry) {
 
   cardEl.appendChild(phonesWrap);
 
-  // Meta (languages)
+  // Meta (languages as pills)
   if (entry.languages && entry.languages.length) {
     const meta = el("div", "helpline-meta");
-    const langItem = createMetaItem("globe", entry.languages.join(", "));
-    meta.appendChild(langItem);
+    const globe = el("span", "meta-item");
+    globe.innerHTML = svg("globe");
+    meta.appendChild(globe);
+    for (const lang of entry.languages) {
+      const pill = el("span", "meta-item", lang);
+      meta.appendChild(pill);
+    }
     cardEl.appendChild(meta);
   }
 
@@ -331,7 +344,7 @@ function card(entry) {
     cardEl.appendChild(notes);
   }
 
-  // Source
+  // Source / verification footer
   const source = el("div", "helpline-source");
   const sourceLabel = el("span", "source-label", "Source:");
   source.appendChild(sourceLabel);
@@ -341,6 +354,10 @@ function card(entry) {
   sourceLink.target = "_blank";
   sourceLink.rel = "noopener";
   source.appendChild(sourceLink);
+
+  // lastChecked badge
+  const badge = el("span", "source-badge mono-sm text-muted", entry.lastChecked);
+  source.appendChild(badge);
 
   cardEl.appendChild(source);
 
@@ -370,6 +387,7 @@ function countrySection(entries) {
   section.dataset.iso = firstEntry.iso;
 
   const grid = el("div", "card-grid");
+  grid.dataset.count = String(entries.length);
   for (const entry of entries) {
     grid.appendChild(card(entry));
   }
@@ -515,7 +533,7 @@ function renderLanguageChips() {
     const chip = el("button", "lang-chip" + (activeLanguages.has(lang) ? " active" : ""));
     chip.type = "button";
     chip.setAttribute("aria-pressed", activeLanguages.has(lang));
-    chip.innerHTML = lang + `<span class="lang-chip-count">${count}</span>`;
+    chip.innerHTML = lang.charAt(0).toUpperCase() + lang.slice(1) + `<span class="lang-chip-count">${count}</span>`;
     chip.addEventListener("click", () => {
       if (activeLanguages.has(lang)) activeLanguages.delete(lang);
       else activeLanguages.add(lang);
@@ -988,8 +1006,7 @@ function initPrintButton() {
 
   const contributeP = footer.querySelector(".contribute");
   if (contributeP) {
-    contributeP.insertAdjacentElement("beforebegin", printBtn);
-    contributeP.style.marginTop = "var(--space-4)";
+    contributeP.appendChild(printBtn);
   }
 }
 
